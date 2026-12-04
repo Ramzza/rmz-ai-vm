@@ -69,11 +69,6 @@ if [[ "$*" == "plugin marketplace add Ramzza/rmz-ai-marketplace" ]]; then
     printf '%s\n' 'Simulated Claude marketplace add failure' >&2
     false
   fi
-elif [[ "$*" == "plugin install rmz-ai-skills@rmz-ai-marketplace --scope user" ]]; then
-  if [[ "${CLAUDE_INSTALL_STATUS:-0}" -ne 0 ]]; then
-    printf '%s\n' 'Simulated Claude plugin install failure' >&2
-    false
-  fi
 else
   printf 'Unexpected Claude command: %s\n' "$*" >&2
   false
@@ -96,7 +91,6 @@ run_init() {
     PATH="${init_path}" \
     CLAUDE_COMMAND_LOG="${CLAUDE_COMMAND_LOG}" \
     CLAUDE_ADD_STATUS="${CLAUDE_ADD_STATUS:-0}" \
-    CLAUDE_INSTALL_STATUS="${CLAUDE_INSTALL_STATUS:-0}" \
     COPILOT_MARKETPLACE_STATE="${COPILOT_MARKETPLACE_STATE}" \
     COPILOT_COMMAND_LOG="${COPILOT_COMMAND_LOG}" \
     COPILOT_LIST_STATUS="${COPILOT_LIST_STATUS:-0}" \
@@ -291,15 +285,14 @@ assert_managed_settings() {
     "${COPILOT_COMMAND_LOG}"
 }
 
-@test "PRD-013: installs the RMZ skills plugin for Claude Code idempotently" {
-  expected_claude_commands="$(printf '%s\n' \
-    'plugin marketplace add Ramzza/rmz-ai-marketplace' \
-    'plugin install rmz-ai-skills@rmz-ai-marketplace --scope user')"
+@test "PRD-013: registers the RMZ marketplace for Claude Code without enabling plugins" {
+  expected_claude_commands='plugin marketplace add Ramzza/rmz-ai-marketplace'
 
   run run_init
 
   [ "${status}" -eq 0 ]
   [ "$(cat "${CLAUDE_COMMAND_LOG}")" = "${expected_claude_commands}" ]
+  [[ "${output}" == *"Claude Code RMZ marketplace registered; its plugins are not enabled by default"* ]]
   [ ! -e "${TEST_HOME}/.claude" ]
 
   : >"${CLAUDE_COMMAND_LOG}"
@@ -315,7 +308,7 @@ assert_managed_settings() {
   unset CLAUDE_ON_PATH
 
   [ "${status}" -eq 0 ]
-  [[ "${output}" == *"Claude Code not found; skipping RMZ skills for Claude Code"* ]]
+  [[ "${output}" == *"Claude Code not found; skipping RMZ marketplace for Claude Code"* ]]
   [ ! -s "${CLAUDE_COMMAND_LOG}" ]
   [ -L "${TEST_HOME}/.copilot/copilot-instructions.md" ]
 }
@@ -329,20 +322,12 @@ assert_managed_settings() {
   [[ "${output}" == *"Warning: could not add Claude Code plugin marketplace: Ramzza/rmz-ai-marketplace"* ]]
   [[ "${output}" == *"Simulated Claude marketplace add failure"* ]]
   [ -L "${TEST_HOME}/.copilot/copilot-instructions.md" ]
-  run grep -Fq 'plugin install' "${CLAUDE_COMMAND_LOG}"
-  [ "${status}" -ne 0 ]
-
-  : >"${CLAUDE_COMMAND_LOG}"
-  CLAUDE_INSTALL_STATUS=1
-  run run_init
-  unset CLAUDE_INSTALL_STATUS
-
-  [ "${status}" -eq 0 ]
-  [[ "${output}" == *"Warning: could not install Claude Code plugin: rmz-ai-skills@rmz-ai-marketplace"* ]]
-  [[ "${output}" == *"Simulated Claude plugin install failure"* ]]
+  [ "$(cat "${CLAUDE_COMMAND_LOG}")" = 'plugin marketplace add Ramzza/rmz-ai-marketplace' ]
 }
 
 @test "PRD-013: documents RMZ skills for Claude Code" {
   grep -Fq 'claude plugin install rmz-ai-skills@rmz-ai-marketplace' \
+    "${REPO_ROOT}/README.md"
+  grep -Fq 'does not install or enable its plugins for Claude Code' \
     "${REPO_ROOT}/README.md"
 }
