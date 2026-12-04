@@ -233,8 +233,8 @@ SH
       adb version >/dev/null
       installed="$(sdkmanager --list_installed 2>/dev/null)"
       grep -E -q "^[[:space:]]*platform-tools[[:space:]]" <<<"${installed}"
-      grep -E -q "^[[:space:]]*platforms;android-" <<<"${installed}"
-      grep -E -q "^[[:space:]]*build-tools;" <<<"${installed}"
+      grep -E -q "^[[:space:]]*platforms[;/]android-" <<<"${installed}"
+      grep -E -q "^[[:space:]]*build-tools[;/]" <<<"${installed}"
       test -w "${ANDROID_HOME}"
       command -v git unzip curl wget >/dev/null
     '
