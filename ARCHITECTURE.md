@@ -20,7 +20,7 @@ This repository defines a reproducible Ubuntu development VM and an optional Doc
 
 `vagrant provision` or `vagrant up --provision` reapplies setup after provisioning changes. The VM defaults to 4 CPUs and 8192 MB of memory as defined in `vm-config.json`; the `VM_NAME`, `VM_CPUS`, and `VM_MEMORY_MB` environment variables override their respective values.
 
-The devcontainer uses Docker Compose to build and start its container, then runs the shared Copilot initialization script. The Windows `rmz-container` command also runs the script before opening a shell in `/workspace/<repository-folder>`, regardless of the caller's working directory. Every launch passes `--build`, so Dockerfile changes are picked up (and the container recreated) without a manual rebuild; `--recreate` also forces container recreation; `--stop` stops the service, and `--down` removes it after stopping.
+The devcontainer uses Docker Compose to build and start its container, then runs the shared Copilot initialization script. The Windows `rmz-container` command also runs the script from `/workspace/<repository-folder>` before opening a shell in `/workspace`, the mounted projects directory, regardless of the caller's working directory. Every launch passes `--build`, so Dockerfile changes are picked up (and the container recreated) without a manual rebuild; `--recreate` also forces container recreation; `--stop` stops the service, and `--down` removes it after stopping.
 
 ## Validation
 

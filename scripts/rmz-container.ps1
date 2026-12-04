@@ -73,7 +73,7 @@ try {
             '--interactive'
             '--tty'
             '--workdir'
-            $workspaceFolder
+            '/workspace'
             'workspace'
             '/bin/bash'
         )

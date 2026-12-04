@@ -134,9 +134,9 @@ try {
         ) $global:DockerCalls[1] `
             'PRD-011: The command must initialize Copilot before opening the shell.'
         Assert-Equal (
-            "$composePrefix exec --interactive --tty --workdir $workspaceFolder workspace /bin/bash|$repoRoot"
+            "$composePrefix exec --interactive --tty --workdir /workspace workspace /bin/bash|$repoRoot"
         ) $global:DockerCalls[2] `
-            'The default command must open an interactive shell in this repository.'
+            'The default command must open an interactive shell in the /workspace projects directory.'
         Assert-Equal '3' $global:DockerCalls.Count.ToString() `
             'A successful launch must start, initialize, and open the container.'
         Assert-Equal $workingDirectory (Get-Location).Path `
@@ -153,7 +153,7 @@ try {
         ) $global:DockerCalls[1] `
             'PRD-011: The --recreate option must initialize Copilot before opening the shell.'
         Assert-Equal (
-            "$composePrefix exec --interactive --tty --workdir $workspaceFolder workspace /bin/bash|$repoRoot"
+            "$composePrefix exec --interactive --tty --workdir /workspace workspace /bin/bash|$repoRoot"
         ) $global:DockerCalls[2] `
             'The --recreate option must open an interactive shell after creation.'
         Assert-Equal '3' $global:DockerCalls.Count.ToString() `

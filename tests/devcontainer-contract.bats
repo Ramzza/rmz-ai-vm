@@ -222,7 +222,7 @@ SH
     --project-name "${COMPOSE_PROJECT_NAME}" \
     --file "${DEVCONTAINER_DIRECTORY}/compose.yaml" \
     exec -T workspace bash -c '
-      set -euo pipefail
+      set -euxo pipefail
       test "${ANDROID_HOME}" = /opt/android-sdk
       test "${ANDROID_SDK_ROOT}" = /opt/android-sdk
       test "${JAVA_HOME}" = /usr/lib/jvm/java-25-openjdk
@@ -233,8 +233,8 @@ SH
       adb version >/dev/null
       installed="$(sdkmanager --list_installed 2>/dev/null)"
       grep -E -q "^[[:space:]]*platform-tools[[:space:]]" <<<"${installed}"
-      grep -E -q "^[[:space:]]*platforms;android-" <<<"${installed}"
-      grep -E -q "^[[:space:]]*build-tools;" <<<"${installed}"
+      grep -E -q "^[[:space:]]*platforms[;/]android-" <<<"${installed}"
+      grep -E -q "^[[:space:]]*build-tools[;/]" <<<"${installed}"
       test -w "${ANDROID_HOME}"
       command -v git unzip curl wget >/dev/null
     '
