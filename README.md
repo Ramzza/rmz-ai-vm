@@ -97,14 +97,13 @@ VS Code Dev Containers initializes Copilot after workspace creation using the sa
 copilot plugin install rmz-ai-skills@rmz-ai-marketplace
 ```
 
-When Claude Code is installed, as in the devcontainer, the same initialization registers the marketplace and installs the RMZ skills for Claude Code at user scope. Claude Code then loads the same skill tree as Copilot CLI. To install the skills manually:
+When Claude Code is installed, as in the devcontainer, the same initialization registers the RMZ marketplace with Claude Code but does not install or enable its plugins for Claude Code. To load the RMZ skills in Claude Code, install the plugin yourself; it then uses the same skill tree as Copilot CLI and stays installed across later initializations:
 
 ```bash
-claude plugin marketplace add Ramzza/rmz-ai-marketplace
 claude plugin install rmz-ai-skills@rmz-ai-marketplace
 ```
 
-The plugin is reinstalled on each initialization, so uninstall it from Claude Code only if you also stop running `copilot-init`. The VM does not install Claude Code, so `copilot-init` skips this step there. If the Claude Code marketplace or plugin step fails, for example without network access, initialization prints a warning and continues.
+The VM does not install Claude Code, so `copilot-init` skips this step there. If the Claude Code marketplace registration fails, for example without network access, initialization prints a warning and continues.
 
 On Windows, run the setup script once from this repository to add `rmz-container` to your PowerShell profile:
 
@@ -269,7 +268,7 @@ On Windows, run the PowerShell host-command tests with:
 
 ## Copilot configuration
 
-Provisioning installs the system-wide `copilot-init` command but leaves the VM user's `~/.copilot` profile untouched. Run `copilot-init` inside the VM to register `Ramzza/rmz-ai-marketplace`, link this repository's `.github/copilot-instructions.md`, and merge `provision/copilot-settings.json` into `~/.copilot/settings.json`. The managed settings select `gpt-6-luna` at `max` effort, hide the Gists tab, and enable every documented `footer.show*` status-line field (the CLI calls this display the footer). Each run reapplies those managed values, avoids duplicate marketplace registration, preserves unrelated preferences and conflicting user-owned instruction targets, and removes only stale skill symlinks from the VM repository's former `.github/skills/` directory. Marketplace plugins are not installed automatically for Copilot CLI; install the skill collection with `copilot plugin install rmz-ai-skills@rmz-ai-marketplace`. Where Claude Code is installed, `copilot-init` also installs that plugin for Claude Code.
+Provisioning installs the system-wide `copilot-init` command but leaves the VM user's `~/.copilot` profile untouched. Run `copilot-init` inside the VM to register `Ramzza/rmz-ai-marketplace`, link this repository's `.github/copilot-instructions.md`, and merge `provision/copilot-settings.json` into `~/.copilot/settings.json`. The managed settings select `gpt-6-luna` at `max` effort, hide the Gists tab, and enable every documented `footer.show*` status-line field (the CLI calls this display the footer). Each run reapplies those managed values, avoids duplicate marketplace registration, preserves unrelated preferences and conflicting user-owned instruction targets, and removes only stale skill symlinks from the VM repository's former `.github/skills/` directory. Marketplace plugins are not installed automatically for Copilot CLI; install the skill collection with `copilot plugin install rmz-ai-skills@rmz-ai-marketplace`. Where Claude Code is installed, `copilot-init` only registers the marketplace for Claude Code and leaves its plugins disabled.
 
 The `rmz-ai-skills` plugin in the marketplace contains all former VM skills, including the document/PDFtk, `playwright-explore-website`, and RMZ workflow skills with their scripts, references, and test instructions. Third-party attribution is preserved in the plugin's `THIRD-PARTY-LICENSES.md`. The `pdftk-server` skill uses the `pdftk` package installed by provisioning.
 
