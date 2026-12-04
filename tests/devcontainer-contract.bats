@@ -222,7 +222,7 @@ SH
     --project-name "${COMPOSE_PROJECT_NAME}" \
     --file "${DEVCONTAINER_DIRECTORY}/compose.yaml" \
     exec -T workspace bash -c '
-      set -euo pipefail
+      set -euxo pipefail
       test "${ANDROID_HOME}" = /opt/android-sdk
       test "${ANDROID_SDK_ROOT}" = /opt/android-sdk
       test "${JAVA_HOME}" = /usr/lib/jvm/java-25-openjdk
