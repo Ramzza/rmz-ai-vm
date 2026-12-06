@@ -241,6 +241,78 @@ SH
   [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&2; false; }
 }
 
+@test "PRD-014: devcontainer installs Playwright with Chromium for web app testing" {
+  local dockerfile="${DEVCONTAINER_DIRECTORY}/Dockerfile"
+
+  grep -F -x -q 'ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright' "${dockerfile}"
+  grep -F -x -q 'ENV NODE_PATH=/usr/lib/node_modules' "${dockerfile}"
+  grep -F -q 'install -d -o vscode -g vscode -m 0755 /ms-playwright' "${dockerfile}"
+
+  # The library and CLI are unpinned so each image build gets the latest release.
+  grep -E -q 'npm install --global playwright([[:space:]]|$)' "${dockerfile}"
+  ! grep -E -q 'npm install --global playwright@' "${dockerfile}"
+
+  # System libraries need root; the browser is downloaded by vscode so projects can add browser revisions.
+  local user_line deps_line browser_line
+  user_line="$(grep -n -x 'USER vscode' "${dockerfile}" | head -n 1 | cut -d: -f1)"
+  deps_line="$(grep -n -F 'playwright install-deps chromium' "${dockerfile}" | head -n 1 | cut -d: -f1)"
+  browser_line="$(grep -n -x 'RUN playwright install chromium' "${dockerfile}" | head -n 1 | cut -d: -f1)"
+  [ -n "${user_line}" ] && [ -n "${deps_line}" ] && [ -n "${browser_line}" ]
+  [ "${deps_line}" -lt "${user_line}" ] && [ "${user_line}" -lt "${browser_line}" ]
+
+  grep -F -q 'Playwright' "${REPO_ROOT}/README.md"
+  grep -F -q 'PLAYWRIGHT_BROWSERS_PATH' "${REPO_ROOT}/README.md"
+}
+
+@test "PRD-014: Playwright drives headless Chromium in the container" {
+  if [[ "${RUN_DEVCONTAINER_SMOKE:-0}" != "1" ]]; then
+    skip "set RUN_DEVCONTAINER_SMOKE=1 to run the Docker integration test"
+  fi
+
+  COMPOSE_PROJECT_NAME="rmz-playwright-smoke-$$"
+  COMPOSE_PROJECT_STARTED=1
+  run docker compose \
+    --project-name "${COMPOSE_PROJECT_NAME}" \
+    --file "${DEVCONTAINER_DIRECTORY}/compose.yaml" \
+    up --build --detach workspace
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&2; false; }
+
+  run docker compose \
+    --project-name "${COMPOSE_PROJECT_NAME}" \
+    --file "${DEVCONTAINER_DIRECTORY}/compose.yaml" \
+    exec -T workspace bash -c '
+      set -euxo pipefail
+      test "$(id -un)" = vscode
+      test "${PLAYWRIGHT_BROWSERS_PATH}" = /ms-playwright
+      test -w "${PLAYWRIGHT_BROWSERS_PATH}"
+      playwright --version | grep -E -q "^Version [0-9]+\."
+      site="$(mktemp -d)"
+      printf "<title>rmz-playwright-smoke</title><h1 id=greeting>ready</h1>" >"${site}/index.html"
+      python3 -m http.server 8765 --bind 127.0.0.1 --directory "${site}" >/dev/null 2>&1 &
+      server_pid=$!
+      cd /tmp
+      node -e "
+        const { chromium } = require(\"playwright\");
+        (async () => {
+          const browser = await chromium.launch();
+          const page = await browser.newPage();
+          for (let attempt = 0; attempt < 50; attempt += 1) {
+            try { await page.goto(\"http://127.0.0.1:8765/\"); break; }
+            catch (error) { if (attempt === 49) throw error; await page.waitForTimeout(100); }
+          }
+          const title = await page.title();
+          const greeting = await page.textContent(\"#greeting\");
+          await browser.close();
+          if (title !== \"rmz-playwright-smoke\" || greeting !== \"ready\") {
+            throw new Error(\"Unexpected page: \" + title + \" / \" + greeting);
+          }
+        })().catch((error) => { console.error(error); process.exit(1); });
+      "
+      kill "${server_pid}"
+    '
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&2; false; }
+}
+
 @test "PRD-011: README documents Docker installation on Windows and Ubuntu" {
   grep -F -q \
     'winget install --id Docker.DockerDesktop --exact --accept-source-agreements --accept-package-agreements' \
