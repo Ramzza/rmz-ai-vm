@@ -10,6 +10,9 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV JAVA_HOME=/usr/lib/jvm/java-25-openjdk
 ENV ANDROID_HOME=/opt/android-sdk
 ENV ANDROID_SDK_ROOT=/opt/android-sdk
+# Shared browser cache and global module lookup so Playwright works outside a project.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+ENV NODE_PATH=/usr/lib/node_modules
 ENV PATH="${JAVA_HOME}/bin:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}"
 
 RUN mkdir -p /usr/share/man/man1 \
@@ -36,6 +39,8 @@ RUN mkdir -p /usr/share/man/man1 \
     && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get update \
     && apt-get install --yes --no-install-recommends nodejs gh \
+    && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --global playwright \
+    && playwright install-deps chromium \
     && curl -fsSL https://gh.io/copilot-install | bash \
     && groupadd --gid 1000 vscode \
     && useradd --uid 1000 --gid vscode --create-home --shell /bin/bash vscode \
@@ -45,6 +50,7 @@ RUN mkdir -p /usr/share/man/man1 \
     && install -d -o vscode -g vscode -m 0755 /home/vscode/.config \
     && install -d -o vscode -g vscode -m 0700 /home/vscode/.config/gh \
     && install -d -o vscode -g vscode -m 0755 /opt/android-sdk \
+    && install -d -o vscode -g vscode -m 0755 /ms-playwright \
     && rm -rf /var/lib/apt/lists/*
 
 COPY .devcontainer/keyring-entrypoint.sh /usr/local/bin/keyring-entrypoint
@@ -55,6 +61,9 @@ ENTRYPOINT ["/usr/local/bin/keyring-entrypoint"]
 USER vscode
 RUN curl -fsSL https://claude.ai/install.sh | bash
 ENV PATH="/home/vscode/.local/bin:${PATH}"
+
+# Downloaded as vscode so projects pinning another Playwright version can add their browsers.
+RUN playwright install chromium
 
 # Installed as vscode so Gradle can add SDK components the project requests.
 RUN curl -fsSL -o /tmp/cmdline-tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_BUILD}_latest.zip" \
