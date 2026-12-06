@@ -58,9 +58,11 @@ RUN chmod 0755 /usr/local/bin/keyring-entrypoint
 
 ENTRYPOINT ["/usr/local/bin/keyring-entrypoint"]
 
-# Shadows the SDK's android launcher so the Android CLI never collects usage metrics.
+# Shadows the SDK's android launcher so the Android CLI never collects usage metrics;
+# sdkmanager, which delegates to the Android CLI, uses it through ANDROID_CLI_BIN.
 COPY --chmod=0755 .devcontainer/android-no-metrics.sh /usr/local/lib/android-no-metrics/android
 ENV PATH="/usr/local/lib/android-no-metrics:${PATH}"
+ENV ANDROID_CLI_BIN=/usr/local/lib/android-no-metrics/android
 
 USER vscode
 RUN curl -fsSL https://claude.ai/install.sh | bash

@@ -341,7 +341,17 @@ STUB
   wrapper_path_line="$(grep -n -x -F 'ENV PATH="/usr/local/lib/android-no-metrics:${PATH}"' "${dockerfile}" | head -n 1 | cut -d: -f1)"
   [ -n "${sdk_path_line}" ] && [ -n "${wrapper_path_line}" ] && [ "${sdk_path_line}" -lt "${wrapper_path_line}" ]
 
+  # sdkmanager calls its sibling android launcher directly unless ANDROID_CLI_BIN names another one;
+  # both must be in place before the image build first runs sdkmanager.
+  local cli_bin_line copy_line sdkmanager_line
+  cli_bin_line="$(grep -n -x -F 'ENV ANDROID_CLI_BIN=/usr/local/lib/android-no-metrics/android' "${dockerfile}" | head -n 1 | cut -d: -f1)"
+  copy_line="$(grep -n -F '.devcontainer/android-no-metrics.sh' "${dockerfile}" | head -n 1 | cut -d: -f1)"
+  sdkmanager_line="$(grep -n -F 'sdkmanager --licenses' "${dockerfile}" | head -n 1 | cut -d: -f1)"
+  [ -n "${cli_bin_line}" ] && [ -n "${copy_line}" ] && [ -n "${sdkmanager_line}" ]
+  [ "${cli_bin_line}" -lt "${sdkmanager_line}" ] && [ "${copy_line}" -lt "${sdkmanager_line}" ]
+
   grep -F -q -- '--no-metrics' "${REPO_ROOT}/README.md"
+  grep -F -q 'ANDROID_CLI_BIN' "${REPO_ROOT}/README.md"
 }
 
 @test "PRD-015: android runs without collecting metrics in the container" {
@@ -363,7 +373,9 @@ STUB
     exec -T workspace bash -c '
       set -euxo pipefail
       test "$(command -v android)" = /usr/local/lib/android-no-metrics/android
+      test "${ANDROID_CLI_BIN}" = /usr/local/lib/android-no-metrics/android
       android info >/dev/null
+      sdkmanager --list_installed >/dev/null
       spool="${HOME}/.android/cli/analytics/metrics/spool"
       test ! -d "${spool}" || test -z "$(ls -A "${spool}")"
     '
