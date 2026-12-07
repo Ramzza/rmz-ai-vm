@@ -89,11 +89,11 @@ GitHub CLI is installed from GitHub's official stable APT repository; run `gh au
 
 Claude Code is installed for the container user; run `claude` and log in once. Its configuration and credentials persist in the `claude-config` Docker volume across container recreation and removal.
 
-For Android development, the image includes OpenJDK 25, the Android SDK command-line tools, `platform-tools` (`adb`), `platforms;android-37.0`, and `build-tools;37.0.0`, with all SDK licenses accepted. `JAVA_HOME`, `ANDROID_HOME`, and `ANDROID_SDK_ROOT` (`/opt/android-sdk`) are set, and `sdkmanager` and `adb` are on `PATH`. Build with the project's Gradle wrapper (`./gradlew`), which downloads Gradle on first use and needs network access. To match a project's `compileSdk` and build tools, change the `ANDROID_PLATFORM` and `ANDROID_BUILD_TOOLS` defaults in `.devcontainer/Dockerfile`; the next `rmz-container` launch rebuilds the image. The SDK is writable by the container user, so Gradle can also download missing components itself. The Android CLI (`android`) always runs with `--no-metrics` through a wrapper on `PATH`, and `sdkmanager`, which now delegates to the Android CLI, uses the same wrapper through `ANDROID_CLI_BIN`, so neither sends usage metrics or crash reports; the Android CLI's one-time terms notice still mentions the flag.
+For Android development, the image includes OpenJDK 25, the Android SDK command-line tools, `platform-tools` (`adb`), `platforms;android-37.0`, and `build-tools;37.0.0`, with all SDK licenses accepted. `JAVA_HOME`, `ANDROID_HOME`, and `ANDROID_SDK_ROOT` (`/opt/android-sdk`) are set, and `sdkmanager` and `adb` are on `PATH`. Build with the project's Gradle wrapper (`./gradlew`), which downloads Gradle on first use and needs network access. To match a project's `compileSdk` and build tools, change the `ANDROID_PLATFORM` and `ANDROID_BUILD_TOOLS` defaults in `.devcontainer/Dockerfile`; then run `rmz-container --recreate` to rebuild the image and recreate the container. The SDK is writable by the container user, so Gradle can also download missing components itself. The Android CLI (`android`) always runs with `--no-metrics` through a wrapper on `PATH`, and `sdkmanager`, which now delegates to the Android CLI, uses the same wrapper through `ANDROID_CLI_BIN`, so neither sends usage metrics or crash reports; the Android CLI's one-time terms notice still mentions the flag.
 
 For web app testing, the image includes the latest Playwright library and CLI, installed globally, and headless Chromium with its system libraries, so Claude Code, Copilot CLI, or you can drive a browser without per-project setup. Run `playwright --version`, use `playwright screenshot <url> page.png`, or `require("playwright")` from a Node.js script anywhere, because `NODE_PATH` includes the global modules. Browsers are stored in `PLAYWRIGHT_BROWSERS_PATH` (`/ms-playwright`), which the container user owns, so a project that pins another Playwright version can run `npx playwright install chromium` to add its matching browser. Other browsers (`firefox`, `webkit`) need their system libraries, which require a root shell (`docker exec --user root`) to run `playwright install-deps`.
 
-VS Code Dev Containers initializes Copilot after workspace creation using the same `provision/copilot-init.sh` script as the VM: it registers the RMZ marketplace, links repository instructions, and applies managed settings. The Windows `rmz-container` command runs this initialization before opening its shell. For Copilot CLI, the `rmz-ai-skills` plugin remains a separate install:
+VS Code Dev Containers initializes Copilot after workspace creation using the same `provision/copilot-init.sh` script as the VM: it registers the RMZ marketplace, links repository instructions, and applies managed settings. The Windows `rmz-container` command runs this initialization before opening its shell whenever it creates or recreates the container. For Copilot CLI, the `rmz-ai-skills` plugin remains a separate install:
 
 ```bash
 copilot plugin install rmz-ai-skills@rmz-ai-marketplace
@@ -119,10 +119,17 @@ Open a new PowerShell session, then run:
 rmz-container
 ```
 
-The command can be run from any working directory; it rebuilds the image if the devcontainer definition changed (cached otherwise), creates or starts the container, and opens an interactive Bash shell in `/workspace`, the mounted projects directory. Use `--recreate` to rebuild and recreate it, `--stop` to stop it, or `--down` to stop and remove it:
+The command can be run from any working directory and opens an interactive Bash shell in `/workspace`, the mounted projects directory. If the container already exists, it is started if needed and reused as is: the command does not rebuild, recreate, or reinitialize it, so you can run it again to open another shell while earlier sessions keep running. Otherwise it builds the image if needed (cached), creates the container, and initializes Copilot first. Devcontainer definition changes and tool updates are applied only on request:
+
+- `--recreate` rebuilds the image from the Docker cache (so only steps affected by a definition change run again) and recreates the container.
+- `--update` rebuilds the image without the cache, pulling the base image and downloading the latest tools (Copilot CLI, Claude Code, `gh`, Node.js, Playwright), and recreates the container.
+- `--stop` stops the container; `--down` stops and removes it.
+
+Recreating the container ends every shell and process running in it; the persistent volumes (keyring, Claude Code and `gh` configuration) are kept.
 
 ```powershell
 rmz-container --recreate
+rmz-container --update
 rmz-container --stop
 rmz-container --down
 ```
