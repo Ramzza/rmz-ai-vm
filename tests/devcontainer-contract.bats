@@ -313,6 +313,75 @@ SH
   [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&2; false; }
 }
 
+@test "PRD-015: android wrapper forwards arguments with --no-metrics" {
+  local wrapper="${DEVCONTAINER_DIRECTORY}/android-no-metrics.sh"
+  local sdk="${TEST_TMP_DIR}/sdk"
+  [ -x "${wrapper}" ]
+
+  mkdir -p "${sdk}/cmdline-tools/latest/bin"
+  cat >"${sdk}/cmdline-tools/latest/bin/android" <<'STUB'
+#!/usr/bin/env bash
+printf '<%s>' "$@"
+exit 7
+STUB
+  chmod +x "${sdk}/cmdline-tools/latest/bin/android"
+
+  run env ANDROID_HOME="${sdk}" "${wrapper}" run --apks 'a b.apk' ''
+  [ "$status" -eq 7 ]
+  [ "$output" = '<--no-metrics><run><--apks><a b.apk><>' ]
+}
+
+@test "PRD-015: devcontainer puts the android wrapper ahead of the SDK on PATH" {
+  local dockerfile="${DEVCONTAINER_DIRECTORY}/Dockerfile"
+  grep -F -x -q 'COPY --chmod=0755 .devcontainer/android-no-metrics.sh /usr/local/lib/android-no-metrics/android' "${dockerfile}"
+
+  # Later ENV PATH lines prepend, so the wrapper directory must be added after the SDK directories.
+  local sdk_path_line wrapper_path_line
+  sdk_path_line="$(grep -n -F 'ENV PATH="${JAVA_HOME}/bin:${ANDROID_HOME}/cmdline-tools/latest/bin:' "${dockerfile}" | head -n 1 | cut -d: -f1)"
+  wrapper_path_line="$(grep -n -x -F 'ENV PATH="/usr/local/lib/android-no-metrics:${PATH}"' "${dockerfile}" | head -n 1 | cut -d: -f1)"
+  [ -n "${sdk_path_line}" ] && [ -n "${wrapper_path_line}" ] && [ "${sdk_path_line}" -lt "${wrapper_path_line}" ]
+
+  # sdkmanager calls its sibling android launcher directly unless ANDROID_CLI_BIN names another one;
+  # both must be in place before the image build first runs sdkmanager.
+  local cli_bin_line copy_line sdkmanager_line
+  cli_bin_line="$(grep -n -x -F 'ENV ANDROID_CLI_BIN=/usr/local/lib/android-no-metrics/android' "${dockerfile}" | head -n 1 | cut -d: -f1)"
+  copy_line="$(grep -n -F '.devcontainer/android-no-metrics.sh' "${dockerfile}" | head -n 1 | cut -d: -f1)"
+  sdkmanager_line="$(grep -n -F 'sdkmanager --licenses' "${dockerfile}" | head -n 1 | cut -d: -f1)"
+  [ -n "${cli_bin_line}" ] && [ -n "${copy_line}" ] && [ -n "${sdkmanager_line}" ]
+  [ "${cli_bin_line}" -lt "${sdkmanager_line}" ] && [ "${copy_line}" -lt "${sdkmanager_line}" ]
+
+  grep -F -q -- '--no-metrics' "${REPO_ROOT}/README.md"
+  grep -F -q 'ANDROID_CLI_BIN' "${REPO_ROOT}/README.md"
+}
+
+@test "PRD-015: android runs without collecting metrics in the container" {
+  if [[ "${RUN_DEVCONTAINER_SMOKE:-0}" != "1" ]]; then
+    skip "set RUN_DEVCONTAINER_SMOKE=1 to run the Docker integration test"
+  fi
+
+  COMPOSE_PROJECT_NAME="rmz-android-cli-smoke-$$"
+  COMPOSE_PROJECT_STARTED=1
+  run docker compose \
+    --project-name "${COMPOSE_PROJECT_NAME}" \
+    --file "${DEVCONTAINER_DIRECTORY}/compose.yaml" \
+    up --build --detach workspace
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&2; false; }
+
+  run docker compose \
+    --project-name "${COMPOSE_PROJECT_NAME}" \
+    --file "${DEVCONTAINER_DIRECTORY}/compose.yaml" \
+    exec -T workspace bash -c '
+      set -euxo pipefail
+      test "$(command -v android)" = /usr/local/lib/android-no-metrics/android
+      test "${ANDROID_CLI_BIN}" = /usr/local/lib/android-no-metrics/android
+      android info >/dev/null
+      sdkmanager --list_installed >/dev/null
+      spool="${HOME}/.android/cli/analytics/metrics/spool"
+      test ! -d "${spool}" || test -z "$(ls -A "${spool}")"
+    '
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&2; false; }
+}
+
 @test "PRD-011: README documents Docker installation on Windows and Ubuntu" {
   grep -F -q \
     'winget install --id Docker.DockerDesktop --exact --accept-source-agreements --accept-package-agreements' \
