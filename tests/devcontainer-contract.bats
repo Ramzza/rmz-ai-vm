@@ -391,3 +391,56 @@ STUB
     "${REPO_ROOT}/README.md"
   grep -F -q 'sudo usermod -aG docker "$USER"' "${REPO_ROOT}/README.md"
 }
+
+@test "PRD-016: devcontainer git config sets the commit identity and trusts mounted repositories" {
+  local repository="${TEST_TMP_DIR}/repository"
+
+  run env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL -u EMAIL \
+    GIT_CONFIG_SYSTEM="${DEVCONTAINER_DIRECTORY}/gitconfig" \
+    GIT_CONFIG_GLOBAL=/dev/null \
+    bash -c '
+      set -euo pipefail
+      git init --quiet "$1"
+      git -C "$1" commit --quiet --allow-empty --message "identity check"
+      git -C "$1" log -1 --format="%an <%ae>|%cn <%ce>"
+      git config --system --get-all safe.directory
+    ' bash "${repository}"
+
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&2; false; }
+  [ "${lines[0]}" = "Ramzza <thezniqer@gmail.com>|Ramzza <thezniqer@gmail.com>" ]
+  [ "${lines[1]}" = "/workspace/*" ]
+  [ "${#lines[@]}" -eq 2 ]
+}
+
+@test "PRD-016: devcontainer installs the system git config" {
+  grep -F -x -q \
+    'COPY --chmod=0644 .devcontainer/gitconfig /etc/gitconfig' \
+    "${DEVCONTAINER_DIRECTORY}/Dockerfile"
+}
+
+@test "PRD-016: container user commits in the mounted repository" {
+  if [[ "${RUN_DEVCONTAINER_SMOKE:-0}" != "1" ]]; then
+    skip "set RUN_DEVCONTAINER_SMOKE=1 to run the Docker integration test"
+  fi
+
+  COMPOSE_PROJECT_NAME="rmz-git-identity-smoke-$$"
+  COMPOSE_PROJECT_STARTED=1
+  run docker compose \
+    --project-name "${COMPOSE_PROJECT_NAME}" \
+    --file "${DEVCONTAINER_DIRECTORY}/compose.yaml" \
+    up --build --detach workspace
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&2; false; }
+
+  run docker compose \
+    --project-name "${COMPOSE_PROJECT_NAME}" \
+    --file "${DEVCONTAINER_DIRECTORY}/compose.yaml" \
+    exec -T workspace bash -c '
+      set -euxo pipefail
+      git -C "/workspace/$1" status --short >/dev/null
+      repository="$(mktemp -d)"
+      git -C "${repository}" init --quiet
+      git -C "${repository}" commit --quiet --allow-empty --message "identity check"
+      test "$(git -C "${repository}" log -1 --format="%an <%ae>")" = "Ramzza <thezniqer@gmail.com>"
+    ' bash "$(basename "${REPO_ROOT}")"
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&2; false; }
+}

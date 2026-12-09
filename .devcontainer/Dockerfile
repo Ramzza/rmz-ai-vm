@@ -56,6 +56,9 @@ RUN mkdir -p /usr/share/man/man1 \
 COPY .devcontainer/keyring-entrypoint.sh /usr/local/bin/keyring-entrypoint
 RUN chmod 0755 /usr/local/bin/keyring-entrypoint
 
+# System-wide, so ~/.gitconfig stays free for user settings such as the gh credential helper.
+COPY --chmod=0644 .devcontainer/gitconfig /etc/gitconfig
+
 ENTRYPOINT ["/usr/local/bin/keyring-entrypoint"]
 
 # Shadows the SDK's android launcher so the Android CLI never collects usage metrics;
