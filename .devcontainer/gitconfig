@@ -1,0 +1,6 @@
+[user]
+	name = Ramzza
+	email = thezniqer@gmail.com
+[safe]
+	# The bind-mounted host projects are not owned by the container user.
+	directory = /workspace/*
